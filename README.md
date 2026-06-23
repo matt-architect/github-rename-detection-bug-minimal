@@ -81,8 +81,62 @@ git diff -M --name-status HEAD~1..HEAD | grep SmallHeader
 
 ## Root Cause
 
-Shared license/copyright boilerplate headers inflate content similarity between
-unrelated files, causing git's rename detection to pair a deletion with a new file
-in a completely different directory. GitHub then reports the new file as "renamed"
-and drops the deletion entirely — making it impossible for users to see that a
-file was removed.
+**Identical license/copyright boilerplate makes up the majority of these short
+files, inflating git's content-similarity score between two functionally-unrelated
+files above the 50% rename threshold.** GitHub faithfully applies git's standard
+rename detection, so it treats the deleted file as the *source* of a rename to an
+unrelated new file in a different folder. The deletion then no longer appears as a
+standalone removed file.
+
+This is not a guess — it is reproducible and measured below.
+
+### Evidence 1: GitHub matches git exactly
+
+Local `git diff -M` produces the **same** `R062` pairing that GitHub's REST API
+reports (`IPatientMapper.cs` renamed from `SmallHeaderPatientInfoProfile.cs`), so
+GitHub is applying git's rename detection rather than anything custom:
+
+```
+$ git diff -M --name-status HEAD~1..HEAD | grep SmallHeader
+R062  .../PatientHeader/SmallHeaderPatientInfoProfile.cs → .../Shared/IPatientMapper.cs
+```
+
+### Evidence 2: The similarity comes from boilerplate, not code
+
+The two paired files were diffed in isolation, once as-is and once with the license
+header/footer stripped (leaving only the `using`/`namespace`/type body):
+
+| Variant | Git rename similarity | Result |
+|---------|----------------------|--------|
+| Full files (with boilerplate) | **62%** (`R062`) | Detected as a rename — deletion hidden |
+| Code only (boilerplate stripped) | **2%** (`R002`) | Below threshold — shown as separate Add + Delete |
+
+Removing the shared boilerplate drops the similarity from 62% to 2% — i.e. ~60 of
+the 62 percentage points are contributed by the boilerplate alone.
+
+### Evidence 3: Line-level breakdown
+
+Comparing the two files line by line:
+
+| File | Total lines | License boilerplate | Code |
+|------|------------:|--------------------:|-----:|
+| `SmallHeaderPatientInfoProfile.cs` (deleted) | 41 | 21 | 17 |
+| `IPatientMapper.cs` (added) | 45 | 22 | 18 |
+
+- **20 lines are byte-identical boilerplate** shared between the two files.
+- Only **2** "code" lines are shared — and they are just the opening braces `{`
+  and `    {`. The actual logic (an AutoMapper `Profile` class vs. an `interface`
+  with a `Map` method) has **zero** meaningful overlap.
+
+### Conclusion
+
+The deletion of `SmallHeaderPatientInfoProfile.cs` is masked because git's rename
+detection mistakes ~20 lines of repeated legal boilerplate for evidence that the
+file "became" an unrelated interface in another directory. Any commit that, in the
+same change, deletes one boilerplate-heavy file and adds another can trigger this —
+the two files need share no real code at all.
+
+> Note: the deleted path is not literally erased from the API — it survives only as
+> the `previous_filename` of the (incorrect) rename target. But it has no standalone
+> `removed` entry, and it is attributed to an unrelated file in a different folder,
+> so a reader cannot tell the file was actually deleted.
