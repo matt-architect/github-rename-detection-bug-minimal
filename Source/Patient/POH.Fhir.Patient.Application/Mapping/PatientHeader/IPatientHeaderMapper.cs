@@ -1,4 +1,4 @@
-/* Copyright © 2026 Example Corp. All Rights Reserved.
+/* Copyright © 2025-2026 Example Corp. All Rights Reserved.
 *
 * L i c e n s e  N o t i c e: This software has been provided pursuant to a License Agreement,
 with Example Corp, containing restrictions on its use. This
@@ -15,23 +15,32 @@ ExampleApp is a trademark of Example Corp.
 **/
 /* L i c e n s e  N o t i c e */
 
-using AutoMapper;
 using Demo.Fhir.Order.Application.OrderHeader.Models.Response;
 using Demo.Fhir.Order.Domain.Entities;
 
 namespace Demo.Fhir.Order.Application.Mapping.OrderHeader
 {
-    public class SmallHeaderOrderInfoProfile : Profile
+    /// <summary>
+    /// Interface for mapping OrderHeader entities to response DTOs.
+    /// </summary>
+    public interface IOrderHeaderMapper
     {
-        public SmallHeaderOrderInfoProfile()
-        {
-            AllowNullCollections = true;
-            AllowNullDestinationValues = true;
-            CreateMap<OrderHeaderOrderInfoEntity, SmallHeaderOrderInfoResponse>();
+        /// <summary>
+        /// Maps OrderHeaderOrderInfoEntity to full OrderHeaderOrderInfoResponse.
+        /// </summary>
+        /// <param name="entity">The order header order info entity</param>
+        /// <returns>The order header order info response DTO</returns>
+        OrderHeaderOrderInfoResponse MapOrderInfo(OrderHeaderOrderInfoEntity entity);
 
-        }
+        /// <summary>
+        /// Maps OrderHeaderOrderInfoEntity to SmallHeaderOrderInfoResponse.
+        /// </summary>
+        /// <param name="entity">The order header order info entity</param>
+        /// <returns>The small header order info response DTO</returns>
+        SmallHeaderOrderInfoResponse MapSmallHeaderOrderInfo(OrderHeaderOrderInfoEntity entity);
     }
 }
+
 /* L i c e n s e  N o t i c e */
 /*
 Confidential and license information of Example Corp. Authorized users only.
